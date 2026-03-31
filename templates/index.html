@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Query Assistant</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* ── Chat Container ───────────────────────────────────────────── */
+    .chat-container {
+      width: 100%;
+      max-width: 780px;
+      height: 92vh;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────── */
+    .chat-header {
+      background: linear-gradient(135deg, #1A3E6E, #2563a8);
+      color: white;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .chat-header p {
+      font-size: 0.75rem;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .clear-btn {
+      background: rgba(255,255,255,0.18);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: background 0.2s;
+    }
+
+    .clear-btn:hover { background: rgba(255,255,255,0.28); }
+
+    /* ── Messages Area ────────────────────────────────────────────── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .messages::-webkit-scrollbar { width: 5px; }
+    .messages::-webkit-scrollbar-thumb {
+      background: #d0d5dd;
+      border-radius: 4px;
+    }
+
+    /* ── Message Bubbles ──────────────────────────────────────────── */
+    .message {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 78%;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* User messages align right */
+    .message.user  { align-self: flex-end;  flex-direction: row-reverse; }
+    /* AI messages align left */
+    .message.ai    { align-self: flex-start; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .message.user .avatar { background: #1A3E6E; color: white; }
+    .message.ai   .avatar { background: #e8f0fe; color: #1A3E6E; }
+
+    .bubble {
+      padding: 11px 16px;
+      border-radius: 18px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .message.user .bubble {
+      background: #1A3E6E;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.ai .bubble {
+      background: #f1f3f6;
+      color: #1a1a1a;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* ── Typing Indicator ─────────────────────────────────────────── */
+    .typing .bubble {
+      background: #f1f3f6;
+      padding: 14px 20px;
+    }
+
+    .typing-dots {
+      display: flex; gap: 5px; align-items: center;
+    }
+
+    .typing-dots span {
+      width: 7px; height: 7px;
+      background: #888;
+      border-radius: 50%;
+      animation: bounce 1.3s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30%            { transform: translateY(-6px); }
+    }
+
+    /* ── Welcome Message ──────────────────────────────────────────── */
+    .welcome {
+      text-align: center;
+      color: #888;
+      font-size: 0.85rem;
+      padding: 12px 0 4px;
+    }
+
+    /* ── Input Area ───────────────────────────────────────────────── */
+    .input-area {
+      padding: 16px 20px;
+      border-top: 1px solid #eaecf0;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    #user-input {
+      flex: 1;
+      padding: 11px 16px;
+      border: 1.5px solid #d0d5dd;
+      border-radius: 24px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+      max-height: 120px;
+      line-height: 1.5;
+    }
+
+    #user-input:focus { border-color: #1A3E6E; }
+
+    #send-btn {
+      width: 44px; height: 44px;
+      background: #1A3E6E;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.1s;
+      flex-shrink: 0;
+    }
+
+    #send-btn:hover   { background: #2563a8; }
+    #send-btn:active  { transform: scale(0.92); }
+    #send-btn:disabled { background: #9db3cc; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="chat-container">
+
+  <!-- Header -->
+  <div class="chat-header">
+    <div>
+      <h1>🤖 AI Query Assistant</h1>
+      <p>Powered by Gemini + LangChain · Remembers conversation context</p>
+    </div>
+    <button class="clear-btn" onclick="clearChat()">🗑 Clear Chat</button>
+  </div>
+
+  <!-- Messages -->
+  <div class="messages" id="messages">
+    <div class="welcome">Start a conversation — I remember context across messages</div>
+
+    <!-- Initial AI greeting -->
+    <div class="message ai">
+      <div class="avatar">🤖</div>
+      <div class="bubble">Hello! I'm your AI Query Assistant. I can answer questions, help you think through problems, and I'll remember everything we discuss in this conversation. What's on your mind?</div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-area">
+    <textarea
+      id="user-input"
+      placeholder="Type your message... (Enter to send, Shift+Enter for new line)"
+      rows="1"
+      autofocus
+    ></textarea>
+    <button id="send-btn" onclick="sendMessage()" title="Send">➤</button>
+  </div>
+
+</div>
+
+<script>
+  const messagesDiv = document.getElementById('messages');
+  const inputEl     = document.getElementById('user-input');
+  const sendBtn     = document.getElementById('send-btn');
+
+  // Auto-resize textarea as user types
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  });
+
+  // Send on Enter (Shift+Enter = new line)
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ── Add a message bubble to the UI ───────────────────────────────
+  function addMessage(text, sender) {
+    const wrapper = document.createElement('div');
+    wrapper.className = `message ${sender}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = sender === 'user' ? '👤' : '🤖';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    messagesDiv.appendChild(wrapper);
+    scrollToBottom();
+    return wrapper;
+  }
+
+  // ── Show typing indicator ─────────────────────────────────────────
+  function showTyping() {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message ai typing';
+    wrapper.id = 'typing-indicator';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '🤖';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    messagesDiv.appendChild(wrapper);
+    scrollToBottom();
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function scrollToBottom() {
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  // ── Send message to REST API ──────────────────────────────────────
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    // Add user message to UI
+    addMessage(text, 'user');
+
+    // Clear input
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+
+    // Disable send button while waiting
+    sendBtn.disabled = true;
+
+    // Show typing animation
+    showTyping();
+
+    try {
+      // ── This is the REST API call ──
+      // POST /api/chat with JSON body
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+
+      const data = await response.json();
+
+      removeTyping();
+
+      if (response.ok) {
+        addMessage(data.response, 'ai');
+      } else {
+        addMessage('⚠️ Error: ' + (data.error || 'Something went wrong'), 'ai');
+      }
+
+    } catch (err) {
+      removeTyping();
+      addMessage('⚠️ Could not connect to the server. Is Flask running?', 'ai');
+    }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  // ── Clear conversation ────────────────────────────────────────────
+  async function clearChat() {
+    try {
+      await fetch('/api/clear', { method: 'POST' });
+
+      // Clear UI messages
+      messagesDiv.innerHTML = `
+        <div class="welcome">Conversation cleared — fresh start!</div>
+        <div class="message ai">
+          <div class="avatar">🤖</div>
+          <div class="bubble">Chat cleared! Ready for a fresh conversation. What would you like to discuss?</div>
+        </div>`;
+    } catch (err) {
+      console.error('Could not clear chat:', err);
+    }
+  }
+</script>
+
+</body>
+</html>

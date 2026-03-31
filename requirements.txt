@@ -1,0 +1,4 @@
+flask==3.0.3
+langchain==0.3.7
+langchain-google-genai==2.0.4
+python-dotenv==1.0.1
